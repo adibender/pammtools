@@ -1,4 +1,4 @@
-# pammtools (development version)
+# pammtools 0.8.2
 
 ## Enhancements
 * `gg_slice()` gains a `geom` argument. `geom = "line"` keeps the previous
@@ -8,6 +8,9 @@
   piece-wise constant quantities such as the (log-)hazard over `tend` (#257).
 
 ## Bug fixes
+* `tidy_smooth2d()` and therefore `gg_tensor()` failed with recent versions of
+  **purrr**, in which `cross_df()` is defunct. The prediction grid is now built
+  with `tidyr::expand_grid()`.
 * `as_ped()` returned wrong values for concurrent time-dependent covariates on
   competing risks data (#219). The covariate values were merged into the
   transformed data by row position, but the rows of a competing risks `ped` are
