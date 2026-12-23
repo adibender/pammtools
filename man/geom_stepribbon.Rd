@@ -11,7 +11,7 @@ geom_stepribbon(
   data = NULL,
   stat = "identity",
   position = "identity",
-  direction = "hv",
+  direction = "vh",
   na.rm = FALSE,
   show.legend = NA,
   inherit.aes = TRUE,
@@ -114,17 +114,23 @@ lists which parameters it can accept.
 }}
 }
 \description{
-\code{geom_stepribbon} is an extension of the \code{geom_ribbon}, and
-is optimized for Kaplan-Meier plots with pointwise confidence intervals
-or a confidence band. The default \code{direction}-argument \code{"hv"} is
-appropriate for right-continuous step functions like the hazard rates etc
-returned by \code{pammtools}.
+\code{geom_stepribbon} is an extension of \code{geom_ribbon} for step
+functions, such as piece-wise constant hazard rates returned by
+\code{pammtools} or Kaplan-Meier plots with pointwise confidence intervals
+or confidence bands. The default \code{direction} argument \code{"vh"} is
+appropriate for left-continuous step functions over \code{(tstart, tend]}
+indexed by \code{tend} (as returned by \code{pammtools}); when
+\code{direction = "vh"} and the smallest \code{x} in a group is positive,
+a start row at \code{x = 0} is prepended so the first interval is drawn
+(matching \code{\link{geom_stephazard}}). Use \code{direction = "hv"} for
+right-continuous step functions such as Kaplan-Meier estimates.
 }
 \examples{
 library(ggplot2)
 huron <- data.frame(year = 1875:1972, level = as.vector(LakeHuron))
 h <- ggplot(huron, aes(year))
-h + geom_stepribbon(aes(ymin = level - 1, ymax = level + 1), fill = "grey70") +
+h + geom_stepribbon(aes(ymin = level - 1, ymax = level + 1),
+      direction = "hv", fill = "grey70") +
     geom_step(aes(y = level))
 h + geom_ribbon(aes(ymin = level - 1, ymax = level + 1), fill = "grey70") +
     geom_line(aes(y = level))

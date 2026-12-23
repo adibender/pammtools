@@ -62,6 +62,25 @@ test_that("ggplot2 stairstep helper handles all directions", {
   expect_identical(nrow(stair_single), 0L)
 })
 
+polygon_bounds_at <- function(p, layer_idx, panel_idx, x0) {
+  built <- ggplot2::ggplot_build(p)
+  pp <- built$layout$panel_params[[panel_idx]]
+  g <- ggplot2::layer_grob(p, layer_idx)[[panel_idx]]
+  poly <- g$children[[1]]$children[[1]]
+  px <- pp$x.range[1] + as.numeric(poly$x) * diff(pp$x.range)
+  py <- pp$y.range[1] + as.numeric(poly$y) * diff(pp$y.range)
+  m <- length(px)
+  nxt <- c(2:m, 1L)
+  t(vapply(x0, function(v) {
+    hit <- which(
+      pmin(px, px[nxt]) < v &
+        pmax(px, px[nxt]) > v &
+        abs(py - py[nxt]) < 1e-9
+    )
+    if (length(hit) == 0L) c(NA_real_, NA_real_) else range(py[hit])
+  }, numeric(2)))
+}
+
 test_that("geom_stepribbon layer can be built", {
   ribbon_df <- data.frame(
     x = 1:4,
@@ -79,7 +98,77 @@ test_that("geom_stepribbon layer can be built", {
 
   expect_identical(length(built$data), 1L)
   expect_true(all(c("x", "ymin", "ymax") %in% names(built$data[[1]])))
+  expect_equal(built$data[[1]]$x, 1:4)
   expect_is(grob, "gtable")
+
+  bounds_hv <- polygon_bounds_at(plt, 1L, 1L, c(0.5, 1.5, 2.5, 3.5))
+  expect_equal(bounds_hv[, 1], c(NA_real_, 0.1, 0.2, 0.3), tolerance = 1e-6)
+  expect_equal(bounds_hv[, 2], c(NA_real_, 0.3, 0.4, 0.5), tolerance = 1e-6)
+})
+
+test_that("geom_stepribbon aligns with pammtools intervals by default", {
+  ped <- tumor[1:200, ] %>%
+    as_ped(Surv(days, status) ~ ., cut = c(0, 500, 1000, 2000, 3000))
+  model <- mgcv::gam(ped_status ~ s(tend, k = 4) + complications,
+    data = ped, family = poisson(), offset = offset)
+  ndf <- make_newdata(ped, tend = unique(tend),
+    complications = levels(complications)) %>%
+    add_hazard(model)
+
+  p <- ggplot(ndf, aes(x = tend)) +
+    geom_stephazard(aes(y = hazard, col = complications)) +
+    geom_stepribbon(aes(ymin = ci_lower, ymax = ci_upper, fill = complications)) +
+    facet_wrap(~ complications)
+
+  expect_identical(p$layers[[2]]$geom_params$direction, "vh")
+  rib <- layer_data(p, 2)
+  est <- layer_data(p, 1)
+  expect_equal(rib$x, est$x)
+
+  mids <- c(250, 750, 1500, 2500)
+  lvls <- sort(unique(ndf$complications))
+  for (pnl in seq_along(lvls)) {
+    truth <- ndf[ndf$complications == lvls[pnl], ]
+    bounds <- polygon_bounds_at(p, 2L, pnl, mids)
+    expect_equal(bounds[, 1], truth$ci_lower, tolerance = 1e-6)
+    expect_equal(bounds[, 2], truth$ci_upper, tolerance = 1e-6)
+  }
+})
+
+test_that("geom_stepribbon handles discrete x, direct layer(), and faceted stephazard", {
+  disc_df <- data.frame(
+    x = factor(c("a", "b", "c")),
+    ymin = c(1, 2, 3),
+    ymax = c(2, 3, 4)
+  )
+  p_disc <- ggplot2::ggplot(disc_df, ggplot2::aes(x = x, ymin = ymin, ymax = ymax)) +
+    geom_stepribbon()
+  expect_equal(as.numeric(ggplot2::layer_data(p_disc, 1)$x), c(1, 2, 3))
+
+  num_df <- data.frame(
+    x = c(1, 2, 3),
+    ymin = c(0.1, 0.2, 0.3),
+    ymax = c(0.4, 0.5, 0.6)
+  )
+  p_layer <- ggplot2::ggplot(num_df, ggplot2::aes(x = x, ymin = ymin, ymax = ymax)) +
+    ggplot2::layer(
+      geom = GeomStepribbon,
+      stat = "identity",
+      position = "identity"
+    )
+  expect_equal(ggplot2::layer_data(p_layer, 1)$x, c(0, 1, 2, 3))
+  bounds_layer <- polygon_bounds_at(p_layer, 1L, 1L, c(0.5, 1.5, 2.5))
+  expect_equal(bounds_layer[, 1], c(0.1, 0.2, 0.3), tolerance = 1e-6)
+  expect_equal(bounds_layer[, 2], c(0.4, 0.5, 0.6), tolerance = 1e-6)
+
+  facet_df <- expand.grid(tend = c(0.5, 1, 1.5), trt = c("a", "b"))
+  facet_df$hazard <- seq_len(nrow(facet_df)) / 10
+  p_fac <- ggplot2::ggplot(facet_df, ggplot2::aes(x = tend, y = hazard)) +
+    geom_stephazard() +
+    ggplot2::facet_wrap(~ trt)
+  ld_fac <- ggplot2::layer_data(p_fac, 1)
+  expect_equal(ld_fac$x[ld_fac$PANEL == "1"], c(0, 0.5, 1, 1.5))
+  expect_equal(ld_fac$x[ld_fac$PANEL == "2"], c(0, 0.5, 1, 1.5))
 })
 
 test_that("gg_tensor uses tidy_smooth2d output grid consistently", {

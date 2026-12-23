@@ -112,11 +112,7 @@ GeomStepHazard <- ggproto(
   "GeomStepHazard",
   GeomStep,
   setup_data = function(data, params) {
-    row1   <- data %>% group_by(group) %>% slice(1)
-    row1$x <- 0
-    row1$y <- row1$y
-    data   <- bind_rows(row1, data)
-    data[order(data$PANEL, data$group, data$x), ]
+    prepend_step_start(data)
   }
 )
 

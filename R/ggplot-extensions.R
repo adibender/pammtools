@@ -2,11 +2,16 @@
 
 #' Step ribbon plots.
 #'
-#' \code{geom_stepribbon} is an extension of the \code{geom_ribbon}, and
-#' is optimized for Kaplan-Meier plots with pointwise confidence intervals
-#' or a confidence band. The default \code{direction}-argument \code{"hv"} is 
-#' appropriate for right-continuous step functions like the hazard rates etc 
-#' returned by \code{pammtools}.
+#' \code{geom_stepribbon} is an extension of \code{geom_ribbon} for step
+#' functions, such as piece-wise constant hazard rates returned by
+#' \code{pammtools} or Kaplan-Meier plots with pointwise confidence intervals
+#' or confidence bands. The default \code{direction} argument \code{"vh"} is
+#' appropriate for left-continuous step functions over \code{(tstart, tend]}
+#' indexed by \code{tend} (as returned by \code{pammtools}); when
+#' \code{direction = "vh"} and the smallest \code{x} in a group is positive,
+#' a start row at \code{x = 0} is prepended so the first interval is drawn
+#' (matching \code{\link{geom_stephazard}}). Use \code{direction = "hv"} for
+#' right-continuous step functions such as Kaplan-Meier estimates.
 #'
 #' @rdname geom_stepribbon
 #' @importFrom ggplot2 layer GeomRibbon
@@ -18,7 +23,8 @@
 #' library(ggplot2)
 #' huron <- data.frame(year = 1875:1972, level = as.vector(LakeHuron))
 #' h <- ggplot(huron, aes(year))
-#' h + geom_stepribbon(aes(ymin = level - 1, ymax = level + 1), fill = "grey70") +
+#' h + geom_stepribbon(aes(ymin = level - 1, ymax = level + 1),
+#'       direction = "hv", fill = "grey70") +
 #'     geom_step(aes(y = level))
 #' h + geom_ribbon(aes(ymin = level - 1, ymax = level + 1), fill = "grey70") +
 #'     geom_line(aes(y = level))
@@ -29,7 +35,7 @@ geom_stepribbon <- function(
     data        = NULL,
     stat        = "identity",
     position    = "identity",
-    direction   = "hv",
+    direction   = "vh",
     na.rm       = FALSE,
     show.legend = NA,
     inherit.aes = TRUE, ...) {
@@ -57,7 +63,16 @@ GeomStepribbon <- ggproto(
 
   extra_params = c("na.rm"),
 
-  draw_group = function(data, panel_scales, coord, na.rm = FALSE, direction = "hv") {
+  setup_data = function(data, params) {
+    data <- GeomRibbon$setup_data(data, params)
+    dir <- if (is.null(params$direction)) "vh" else params$direction
+    if (identical(dir, "vh") && !isTRUE(params$flipped_aes)) {
+      data <- prepend_step_start(data)
+    }
+    data
+  },
+
+  draw_group = function(data, panel_scales, coord, na.rm = FALSE, direction = "vh") {
 
     if (na.rm) data <- data[complete.cases(data[c("x", "ymin", "ymax")]), ]
     data   <- rbind(data, data)
@@ -69,6 +84,25 @@ GeomStepribbon <- ggproto(
 
 )
 
+
+# Prepend an x = 0 start row per (PANEL, group) when the smallest x > 0 so
+# left-continuous step geoms over (tstart, tend] draw the first interval.
+prepend_step_start <- function(data) {
+  if (nrow(data) == 0L ||
+      !is.numeric(data$x) ||
+      inherits(data$x, "mapped_discrete")) {
+    return(data)
+  }
+  data <- data[order(data$PANEL, data$group, data$x), , drop = FALSE]
+  row1 <- data[!duplicated(data[c("PANEL", "group")]), , drop = FALSE]
+  row1 <- row1[!is.na(row1$x) & row1$x > 0, , drop = FALSE]
+  if (nrow(row1) > 0L) {
+    row1$x <- 0
+    data <- rbind(row1, data)
+    data <- data[order(data$PANEL, data$group, data$x), , drop = FALSE]
+  }
+  data
+}
 
 # code adapted from
 # https://github.com/tidyverse/ggplot2/blob/9741da5050f81b7b5c012c56d02f45fc93d68f89/R/geom-path.r#L320
