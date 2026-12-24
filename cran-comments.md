@@ -17,4 +17,5 @@ The release also contains bug fixes for `as_ped()` with time-dependent covariate
 
 ## Reverse dependencies
 
-pammtools is a Suggested dependency for all of its reverse dependencies.
+We checked all 7 reverse dependencies (4 import pammtools, 3 suggest it) with R CMD check against this version.
+6 pass. autoReg fails in examples and vignettes (`imputedReg()`: column `2.5 %` not found); this error also occurs on its current CRAN check page and is unrelated to pammtools.
