@@ -320,7 +320,7 @@ ggplot() +
   geom_stepribbon(data = haz_all,
     aes(x = tend, ymin = ci_lower, ymax = ci_upper, fill = method),
     alpha = 0.3, color = NA) +
-  geom_step(data = haz_all,
+  geom_stephazard(data = haz_all,
     aes(x = tend, y = hazard, color = method)) +
   geom_line(data = haz_true, aes(x = tend, y = hazard), inherit.aes = FALSE,
     color = "gold", alpha = 0.5, linewidth = 0.9, linetype = 2) +
@@ -330,7 +330,7 @@ ggplot() +
   geom_point(data = filter(censor_panel, kind == "Exact"),
     aes(x = xmin, y = subject),
     inherit.aes = FALSE, color = "grey10", alpha = 0.5, size = 0.45) +
-  geom_step(data = haz_fmi, aes(x = tend, y = fmi),
+  geom_stephazard(data = haz_fmi, aes(x = tend, y = fmi),
     inherit.aes = FALSE, color = "black", linewidth = 0.8) +
   facet_grid(panel ~ trt, scales = "free_y") +
   scale_color_viridis_d(end = 0.5, aesthetics = c("colour", "fill"), option = "C") +
